@@ -59,8 +59,8 @@
             <span class="small text-muted text-nowrap" id="lvUpdated"></span>
           </div></div>
         <div class="table-responsive lv-table-wrap"><table class="table eco-table lv-table mb-0">
-          <thead><tr><th>Sensor</th><th>Bin</th><th style="min-width:200px">Fill level</th><th>Status</th><th>Updated</th></tr></thead>
-          <tbody id="lvRows"><tr><td colspan="5"><div class="p-3"><div class="skeleton mb-2"></div><div class="skeleton"></div></div></td></tr></tbody>
+          <thead><tr><th>Sensor</th><th>Bin</th><th style="min-width:160px">Fill level</th><th>Status</th></tr></thead>
+          <tbody id="lvRows"><tr><td colspan="4"><div class="p-3"><div class="skeleton mb-2"></div><div class="skeleton"></div></div></td></tr></tbody>
         </table></div>
       </section>
     </div>
@@ -1101,10 +1101,9 @@
       sensor: `<div class="fw-semibold text-nowrap"><i class="bi bi-cpu me-1 text-eco"></i>${esc(s.device_id)}</div>
         <div class="d-flex gap-1 align-items-center mt-1">${s.eligible ? '<span class="lv-tag virtual">Virtual</span>' : '<span class="lv-tag physical">Physical · 1 h</span>'}${badge(s.connection_status)}</div>`,
       bin: `<a href="/bins/${s.bin}/" class="fw-semibold">${esc(s.bin_code)}</a> <span class="lv-waste ${s.waste_type === "PERISHABLE" ? "p" : "np"}" title="${s.waste_type === "PERISHABLE" ? "Perishable" : "Non-perishable"}">${s.waste_type === "PERISHABLE" ? "P" : "NP"}</span>
-        <div class="small text-muted text-truncate" style="max-width:220px">${esc(s.bin_owner)} · ${esc(s.zone_name)}</div>`,
-      weight: `${kg(s.live_weight_kg)}`,
+        <div class="small text-muted text-truncate" style="max-width:200px" title="${esc(s.bin_owner)} · ${esc(s.zone_name)}">${esc(s.bin_owner)} · ${esc(s.zone_name)}</div>`,
+      weight: `${kg(s.live_weight_kg)} · ${s.last_reading_at ? timeAgo(s.last_reading_at) : "no reading yet"}`,
       status: badge(s.live_bin_status) + reqCell,
-      updated: `<span class="small text-muted text-nowrap">${s.last_reading_at ? timeAgo(s.last_reading_at) : "never"}</span>`,
       p,
     };
   }
@@ -1114,7 +1113,7 @@
     const tbody = $("lvRows");
     if (!list.length) {
       L.keys = "";
-      tbody.innerHTML = `<tr><td colspan="5"><div class="empty-state py-4"><i class="bi bi-cpu"></i>${mode() === "SELECT" && !L.picked.size ? "Select one or more zones" : "No sensors"}</div></td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4"><div class="empty-state py-4"><i class="bi bi-cpu"></i>${mode() === "SELECT" && !L.picked.size ? "Select one or more zones" : "No sensors"}</div></td></tr>`;
       return;
     }
     const keys = list.map((s) => s.id).join(",");
@@ -1123,7 +1122,7 @@
       tbody.innerHTML = list.map((s) => {
         const c = cells(s);
         return `<tr data-dev="${s.id}" data-bin="${s.bin}" class="${L.bin === s.bin ? "lv-sel" : ""}"><td data-c="sensor">${c.sensor}</td><td data-c="bin">${c.bin}</td>
-          <td data-c="fill">${fillHtml(c.p)}<div class="small text-muted" data-c="weight">${c.weight}</div></td><td data-c="status">${c.status}</td><td data-c="updated">${c.updated}</td></tr>`;
+          <td data-c="fill">${fillHtml(c.p)}<div class="small text-muted" data-c="weight">${c.weight}</div></td><td data-c="status">${c.status}</td></tr>`;
       }).join("");
       list.forEach((s) => { L.prev[s.id] = level(s); });
       return;
@@ -1132,7 +1131,7 @@
       const tr = tbody.querySelector(`tr[data-dev="${s.id}"]`);
       if (!tr) return;
       const c = cells(s);
-      ["sensor", "bin", "weight", "status", "updated"].forEach((k) => {
+      ["sensor", "bin", "weight", "status"].forEach((k) => {
         const td = tr.querySelector(`[data-c="${k}"]`);
         if (td.innerHTML !== c[k]) td.innerHTML = c[k];
       });

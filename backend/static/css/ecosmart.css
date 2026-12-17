@@ -227,7 +227,7 @@ select.eco-searchable {
 .lv-table tbody tr { cursor: pointer; }
 .lv-table tbody tr.lv-sel td { background: #F0FDF4; }
 .lv-fill { display: flex; align-items: center; gap: .6rem; }
-.lv-bar { flex: 1; height: 10px; min-width: 90px; background: #EEF2EF; border-radius: 999px; overflow: hidden; }
+.lv-bar { flex: 1; height: 10px; min-width: 70px; background: #EEF2EF; border-radius: 999px; overflow: hidden; }
 .lv-bar span { display: block; height: 100%; border-radius: 999px; transition: width .9s ease, background-color .9s ease; }
 .lv-bar .t-green { background: #16A34A; }
 .lv-bar .t-lime { background: #84CC16; }
@@ -246,3 +246,4 @@ select.eco-searchable {
 .lv-waste { font-size: .65rem; font-weight: 800; padding: .05rem .35rem; border-radius: 4px; vertical-align: middle; }
 .lv-waste.p { background: #DCFCE7; color: #15803D; }
 .lv-waste.np { background: #E0F2FE; color: #0369A1; }
+.lv-table td, .lv-table th { padding-left: .6rem; padding-right: .6rem; }
