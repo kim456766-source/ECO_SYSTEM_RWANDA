@@ -9,6 +9,7 @@ import '../../models/user.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/esp_board.dart';
 import '../household/household_screens.dart';
 
 /// Main collection bins (main bin managers see their own; supervisors see their zones).
@@ -52,7 +53,7 @@ class MainBinDetailScreen extends StatelessWidget {
           final r = await Future.wait([repo.bin(bin.id), repo.transfers(query: {'destination_main_bin': bin.id}), repo.truckRequests(query: {'main_bin': bin.id})]);
           return (r[0] as Bin, r[1] as List<WasteTransfer>, r[2] as List<MainBinRequest>);
         },
-        refreshEvery: const Duration(seconds: 30),
+        refreshEvery: const Duration(seconds: 5), // the LEDs follow the sensor readings (ESP32 every 5 s)
         builder: (context, data, reload) {
           final (b, transfers, trucks) = data;
           final open = trucks.where((t) => const {'PENDING', 'TRUCK_REQUESTED', 'ASSIGNED', 'ACCEPTED', 'ON_ROUTE', 'PICKED_UP'}.contains(t.status)).toList();
@@ -68,6 +69,8 @@ class MainBinDetailScreen extends StatelessWidget {
                     FillGauge(percent: b.fillPercent, size: 120, label: 'fill level'),
                     FillGauge(percent: b.weightUtilization.clamp(0, 100).toDouble(), size: 120, label: 'weight used'),
                   ]),
+                  if (b.deviceId != null) ...[const SizedBox(height: 12), EspLeds(bin: b)],
+                  AssigneeLine(bin: b),
                   const SizedBox(height: 10),
                   Text('${fmtKg(b.weightKg)} measured · ${fmtKg(b.ledgerWeightKg)} received since last pickup · capacity ${fmtKg(b.maxWeightKg)}',
                       textAlign: TextAlign.center, style: const TextStyle(color: EcoColors.muted, fontSize: 12)),

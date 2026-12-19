@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block heading %}{{ role_label }} dashboard{% endblock %}
 {% block content %}
 <div class="alert alert-light border d-flex gap-2 align-items-center small"><i class="bi bi-phone text-eco fs-5"></i>
@@ -6,6 +7,7 @@
 <div id="fieldRoot"><div class="eco-card p-4"><div class="skeleton mb-2"></div><div class="skeleton mb-2"></div><div class="skeleton"></div></div></div>
 {% endblock %}
 {% block scripts %}
+<script src="{% static 'js/esp-board.js' %}?v=4"></script>
 <script>
 (async function () {
   const { api, esc, badge, fillBar, kg, fmtDate, toast } = Eco;
@@ -15,6 +17,10 @@
       <div class="row mt-3 g-2 text-center"><div class="col"><div class="gauge">${parseFloat(b.fill_level_percent).toFixed(0)}%</div><div class="small text-muted">Fill level</div></div>
       <div class="col"><div class="gauge">${parseFloat(b.current_weight_kg).toFixed(1)}</div><div class="small text-muted">kg</div></div></div>
       <div class="mt-2">${fillBar(b.fill_level_percent)}</div>
+      ${b.device_id ? `<div class="d-flex flex-wrap align-items-center gap-2 mt-2 small">${EcoBoard.leds(EcoBoard.level(b.fill_level_percent, b.weight_utilization_percent), b.device_status === "ONLINE")}
+          <strong>${EcoBoard.label(EcoBoard.level(b.fill_level_percent, b.weight_utilization_percent), b.device_status === "ONLINE")}</strong>
+          ${b.temperature_c !== null && b.waste_type === "PERISHABLE" ? `<span class="text-muted ms-auto"><i class="bi bi-thermometer-half"></i> ${parseFloat(b.temperature_c).toFixed(0)} °C</span>` : ""}</div>` : ""}
+      ${EcoBoard.assignee(b.open_request)}
       <div class="d-flex justify-content-between mt-2 small"><span>${badge(b.status)}</span><span class="text-muted">${b.last_reading_at ? Eco.timeAgo(b.last_reading_at) : "no reading yet"}</span></div>
       <a href="/bins/${b.id}/" class="stretched-link" aria-label="Open ${esc(b.code)}"></a></div></div>`;
   const reqRow = (r) => `<tr><td><a href="/requests/${r.id}/" class="fw-semibold">${esc(r.code)}</a></td><td>${esc(r.household_name)}<div class="small text-muted">${esc(r.household_address || "")}</div></td>
@@ -69,7 +75,7 @@
   } catch (e) { if (first) { root.innerHTML = `<div class="alert alert-danger">${esc(e.detail)}</div>`; toast(e.detail, "danger"); } }
   }
   await render(true);
-  setInterval(() => { if (!document.hidden) render(false); }, 20000);  // live bin levels / request status
+  setInterval(() => { if (!document.hidden) render(false); }, 5000);  // live bin levels (ESP32 every 5 s) / request status
 })();
 </script>
 {% endblock %}

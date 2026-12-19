@@ -4,7 +4,7 @@
   "editor": "wokwi",
   "parts": [
     {
-      "type": "board-esp32-devkit-c-v4",
+      "type": "wokwi-esp32-devkit-v1",
       "id": "esp",
       "top": 0,
       "left": 0,
@@ -16,7 +16,7 @@
       "top": -170,
       "left": 120,
       "attrs": {
-        "distance": "48"
+        "distance": "150"
       }
     },
     {
@@ -46,7 +46,7 @@
       "left": -130,
       "attrs": {
         "color": "orange",
-        "label": "\u226580%"
+        "label": "≥80%"
       }
     },
     {
@@ -120,20 +120,20 @@
   ],
   "connections": [
     [
-      "esp:TX",
+      "esp:TX0",
       "$serialMonitor:RX",
       "",
       []
     ],
     [
-      "esp:RX",
+      "esp:RX0",
       "$serialMonitor:TX",
       "",
       []
     ],
     [
       "sonar:VCC",
-      "esp:5V",
+      "esp:VIN",
       "red",
       []
     ],
@@ -145,13 +145,13 @@
     ],
     [
       "sonar:TRIG",
-      "esp:5",
+      "esp:D5",
       "orange",
       []
     ],
     [
       "sonar:ECHO",
-      "esp:18",
+      "esp:D18",
       "purple",
       []
     ],
@@ -169,12 +169,12 @@
     ],
     [
       "weight:SIG",
-      "esp:34",
+      "esp:D34",
       "blue",
       []
     ],
     [
-      "esp:25",
+      "esp:D25",
       "r1:1",
       "green",
       []
@@ -192,7 +192,7 @@
       []
     ],
     [
-      "esp:26",
+      "esp:D26",
       "r2:1",
       "orange",
       []
@@ -210,7 +210,7 @@
       []
     ],
     [
-      "esp:27",
+      "esp:D27",
       "r3:1",
       "red",
       []
@@ -229,7 +229,7 @@
     ],
     [
       "btn:1.l",
-      "esp:13",
+      "esp:D13",
       "gray",
       []
     ],
@@ -253,7 +253,7 @@
     ],
     [
       "sun:SIG",
-      "esp:32",
+      "esp:D32",
       "yellow",
       []
     ],
@@ -271,7 +271,7 @@
     ],
     [
       "battery:SIG",
-      "esp:35",
+      "esp:D35",
       "green",
       []
     ]

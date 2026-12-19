@@ -1,8 +1,42 @@
 {% extends "base.html" %}
+{% load static %}
 {% block heading %}<i class="bi bi-broadcast-pin me-2 text-eco"></i>IoT monitoring{% endblock %}
 {% block topbar_extra %}<span class="small text-muted d-none d-md-inline"><span class="dot dot-green pulse me-1"></span>Live · refreshes every <span id="refreshEvery">10</span> s</span>{% endblock %}
 {% block content %}
+<style>
+  .leds { display: inline-flex; gap: 5px; padding: 3px 6px; background: #1f2933; border-radius: 10px; vertical-align: middle; }
+  .led { width: 11px; height: 11px; border-radius: 50%; opacity: .22; display: inline-block; }
+  .led.g { background: #22c55e; } .led.o { background: #f59e0b; } .led.r { background: #ef4444; }
+  .led.on { opacity: 1; }
+  .led.g.on { box-shadow: 0 0 6px 2px rgba(34, 197, 94, .75); }
+  .led.o.on { box-shadow: 0 0 6px 2px rgba(245, 158, 11, .75); }
+  .led.r.on { box-shadow: 0 0 6px 2px rgba(239, 68, 68, .8); animation: led-blink 1s steps(2, start) infinite; }
+  @keyframes led-blink { to { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .led.r.on { animation: none; } }
+  .esp-ctl { position: relative; z-index: 2; border-top: 1px dashed var(--bs-border-color); margin-top: .5rem; padding-top: .5rem; }
+  .esp-ctl .btn { padding: .1rem .45rem; font-size: .75rem; }
+</style>
 <div id="simBanner"></div>
+{% if can_simulate %}
+<div class="eco-card mb-3 p-3" id="espFleet">
+  <div class="d-flex flex-wrap gap-2 align-items-center">
+    <i class="bi bi-cpu text-eco fs-5"></i><strong>Virtual ESP32 fleet</strong>
+    <span class="small text-muted" id="fleetInfo">Loading…</span>
+    <div class="ms-auto d-flex flex-wrap gap-2 align-items-center">
+      <select class="form-select form-select-sm w-auto" id="fleetSpeed" aria-label="Filling speed">
+        <option value="fast">Fast – bins fill in ~5 min</option>
+        <option value="normal" selected>Normal – ~30 min</option>
+        <option value="slow">Slow – ~2 h</option>
+      </select>
+      <button class="btn btn-sm btn-success" id="fleetStart"><i class="bi bi-play-fill me-1"></i>Start shown bins</button>
+      <button class="btn btn-sm btn-outline-danger" id="fleetStop"><i class="bi bi-stop-fill me-1"></i>Stop all</button>
+    </div>
+  </div>
+  <div class="small text-muted mt-2">Each virtual ESP32 sends the same MQTT messages as the real firmware (via the broker and <code>run_mqtt_listener</code>).
+    Use the filters above to choose which bins to start (a zone, perishable / non-perishable, household / main), or control one bin from its card.</div>
+  <div id="fleetWarn"></div>
+</div>
+{% endif %}
 <div class="eco-card mb-3">
   <div class="table-toolbar">
     <select class="form-select form-select-sm" id="fZone" aria-label="Zone"><option value="">All zones</option>{% for z in zones %}<option value="{{ z.id }}">{{ z.name }}</option>{% endfor %}</select>
@@ -11,9 +45,11 @@
     <select class="form-select form-select-sm" id="fStatus" aria-label="Connection"><option value="">Any connection</option><option value="ONLINE">Online</option><option value="OFFLINE">Offline</option><option value="NEVER_SEEN">Never seen</option></select>
     <select class="form-select form-select-sm" id="fMode" aria-label="Sensor type"><option value="">Virtual + physical</option><option value="SIMULATED">Virtual (simulated) sensors</option><option value="PHYSICAL">Physical sensors</option></select>
     <input type="search" class="form-control form-control-sm" id="fSearch" placeholder="Device or bin ID" style="max-width:200px">
+    <div class="form-check form-switch mb-0 ms-2"><input class="form-check-input" type="checkbox" id="fBoard">
+      <label class="form-check-label small" for="fBoard"><i class="bi bi-cpu me-1"></i>ESP32 board view</label></div>
     <div class="ms-auto small d-flex gap-3">
-      <span><span class="dot dot-green"></span> Normal</span><span><span class="dot dot-orange"></span> Almost full</span>
-      <span><span class="dot dot-red"></span> Full</span><span><span class="dot dot-gray"></span> Offline</span>
+      <span><span class="leds"><span class="led g on"></span><span class="led o"></span><span class="led r"></span></span> Normal</span><span><span class="leds"><span class="led g"></span><span class="led o on"></span><span class="led r"></span></span> Almost full</span>
+      <span><span class="leds"><span class="led g"></span><span class="led o"></span><span class="led r on"></span></span> Full</span><span><span class="dot dot-gray"></span> Offline</span>
     </div>
   </div>
   <div class="px-3 py-2 small text-muted" id="counts"></div>
@@ -26,6 +62,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{% static 'js/esp-board.js' %}?v=4"></script>
 <script>
 (function () {
   const { api, esc, badge, fillBar, timeAgo, kg } = Eco;
@@ -45,9 +82,60 @@
     if (r.power_mode && r.power_mode !== "NORMAL") parts.push(`<span class="badge ${r.power_mode === "CRITICAL" ? "text-bg-danger" : "text-bg-warning"}">${r.power_mode === "CRITICAL" ? "Critical power" : "Power saver"}</span>`);
     return parts.join("");
   };
-  const colour = (d) => d.connection_status !== "ONLINE" ? "gray" : (parseFloat(d.fill_level_percent) >= 95 || ["FULL", "COLLECTION_REQUESTED", "COLLECTION_ASSIGNED"].includes(d.bin_status)) ? "red" : parseFloat(d.fill_level_percent) >= 80 ? "orange" : "green";
+  // Same rule as the ESP32 node's LEDs: the MEASURED level decides (green < 80 %, orange 80-94 %, red >= 95 %).
+  // An open collection is shown by the status badge, it does not change the lights.
+  const ALMOST_FULL = 80, FULL = 95;
+  const colour = (d) => {
+    if (d.connection_status !== "ONLINE") return "gray";
+    const fl = parseFloat(d.fill_level_percent), wu = parseFloat(d.weight_utilization_percent);
+    if (isNaN(fl)) return "gray";
+    const f = Math.max(fl, isNaN(wu) ? 0 : wu);  // fill or weight, whichever is higher (same rule as the backend)
+    return f >= FULL ? "red" : f >= ALMOST_FULL ? "orange" : "green";
+  };
   const CAN_SIMULATE = {{ can_simulate|yesno:"true,false" }};
   let simRunning = false;
+  let boardView = false;  // "ESP32 board view" switch: draw each node's board under its card
+  /** Three LEDs like the ESP32 node: the lit one shows the bin's state (none lit = offline). */
+  const LED_TITLE = { green: "Normal", orange: "Almost full (≥ 80 %)", red: "Full", gray: "Offline / never seen" };
+  const leds = (c) => `<span class="leds" title="${LED_TITLE[c]}">
+      <span class="led g ${c === "green" ? "on" : ""}"></span><span class="led o ${c === "orange" ? "on" : ""}"></span><span class="led r ${c === "red" ? "on" : ""}"></span></span>`;
+  // ---- virtual ESP32 fleet
+  let fleet = { nodes: {}, running: 0 };
+  let shownSimulated = [];
+  const espControls = (r) => {
+    if (!CAN_SIMULATE || r.mode !== "SIMULATED" || !r.bin) return "";
+    const n = fleet.nodes[r.id];  // status() keys nodes by the device's database id, not its "ESP32-001" name
+    const on = n && n.running;
+    const lvl = [0, 50, 85, 100].map((p) => `<button class="btn btn-outline-secondary" data-esp="level" data-id="${r.id}" data-fill="${p}" title="Virtual ESP32 reports ${p} % now">${p}%</button>`).join("");
+    // inline position/z-index: keeps the buttons above the card's stretched link even with an old cached ecosmart.css
+    return `<div class="esp-ctl d-flex flex-wrap gap-1 align-items-center small" style="position:relative;z-index:2">
+        <span class="text-muted me-1"><i class="bi bi-cpu me-1"></i>ESP32 ${on ? `<span class="text-success fw-semibold">running · ${n.fill_percent.toFixed(0)} %</span>` : "stopped"}</span>
+        <button class="btn ${on ? "btn-outline-danger" : "btn-outline-success"} ms-auto" data-esp="${on ? "stop" : "start"}" data-id="${r.id}">
+          <i class="bi bi-${on ? "stop" : "play"}-fill"></i> ${on ? "Stop" : "Start"}</button>
+        <span class="btn-group">${lvl}</span>
+        ${n && n.error ? `<span class="text-danger w-100">${esc(n.error)}</span>` : ""}
+      </div>`;
+  };
+  async function loadFleet() {
+    if (!CAN_SIMULATE) return;
+    try { fleet = await api("/api/iot/esp-fleet/"); } catch (e) { return; }
+    const info = document.getElementById("fleetInfo");
+    info.innerHTML = fleet.running
+      ? `<span class="dot dot-green pulse me-1"></span>${fleet.running} of ${fleet.eligible} virtual ESP32 running · a reading every ${fleet.interval_seconds} s · broker ${esc(fleet.broker)}`
+      : `stopped · ${fleet.eligible} virtual devices available`;
+    const warn = [];
+    if (fleet.listener_suspect) warn.push(`Readings are sent to the broker but are not arriving. Start the listener: <code>python manage.py run_mqtt_listener</code>`);
+    if (fleet.running && simRunning) warn.push("The scenario simulator is also running: the same bins get data from two sources. Stop one of them.");
+    document.getElementById("fleetWarn").innerHTML = warn.map((w) => `<div class="alert alert-warning small py-2 mt-2 mb-0">${w}</div>`).join("");
+  }
+  async function fleetCall(path, body) {
+    try {
+      await api(`/api/iot/esp-fleet/${path}/`, { method: "POST", body });
+      await loadFleet();
+      setTimeout(load, 1500);  // the reading needs a moment to travel broker -> listener -> database
+      load();
+    } catch (e) { Eco.toast(e.detail || "Action failed", "danger"); }
+  }
   async function loadSimulation() {
     if (!CAN_SIMULATE) return;
     try {
@@ -66,13 +154,14 @@
     try {
       const d = await api("/api/iot/devices/", { params });
       const rows = d.results;
+      shownSimulated = rows.filter((r) => r.mode === "SIMULATED" && r.bin).map((r) => r.id);
       const c = rows.reduce((a, r) => { a[colour(r)] = (a[colour(r)] || 0) + 1; return a; }, {});
       document.getElementById("counts").textContent = `${rows.length} devices · ${c.green || 0} normal · ${c.orange || 0} almost full · ${c.red || 0} full · ${c.gray || 0} offline/never seen`;
       document.getElementById("tiles").innerHTML = rows.length ? rows.map((r) => `
         <div class="col-sm-6 col-lg-4 col-xxl-3"><div class="eco-card device-tile ${colour(r)} p-3 h-100 position-relative">
           <div class="d-flex justify-content-between align-items-start">
             <div><div class="fw-bold">${esc(r.device_id)}</div><div class="small text-muted">${esc(r.bin_code || "unassigned")} · ${esc(r.zone_name || "")}</div></div>
-            <div class="text-end">${badge(r.connection_status)}<div class="small text-muted mt-1">${badge(r.mode)}</div></div>
+            <div class="text-end">${leds(colour(r))}<div class="mt-1">${badge(r.connection_status)}</div><div class="small text-muted mt-1">${badge(r.mode)}</div></div>
           </div>
           <div class="row text-center mt-3 g-1">
             <div class="col-4"><div class="gauge">${r.fill_level_percent !== null ? parseFloat(r.fill_level_percent).toFixed(0) + "%" : "—"}</div><div class="small text-muted">Fill</div></div>
@@ -80,12 +169,16 @@
             <div class="col-4"><div class="gauge">${r.temperature_c !== null ? parseFloat(r.temperature_c).toFixed(0) + "°" : "—"}</div><div class="small text-muted">Temp</div></div>
           </div>
           <div class="mt-2">${fillBar(r.fill_level_percent)}</div>
+          ${boardView ? `<div class="mt-2 rounded overflow-hidden">${EcoBoard.svg({ fill: r.fill_level_percent, heightCm: r.bin_height_cm, weightKg: r.current_weight_kg,
+              tempC: r.temperature_c, perishable: r.waste_type === "PERISHABLE", online: r.connection_status === "ONLINE", device: r.device_id })}</div>` : ""}
+          ${EcoBoard.assignee(r.open_request)}
           <div class="d-flex flex-wrap gap-2 small mt-2 align-items-center">${power(r)}</div>
           <div class="d-flex justify-content-between small text-muted mt-2">
             <span><i class="bi bi-reception-3 me-1"></i>${r.signal_rssi ?? "—"} dBm</span>
             <span>${badge(r.bin_status)}</span>
             <span title="${esc(r.last_seen_at || "")}"><i class="bi bi-clock me-1"></i>${timeAgo(r.last_reading_at)}</span>
           </div>
+          ${espControls(r)}
           ${r.bin ? `<a class="stretched-link" href="/bins/${r.bin}/" aria-label="Open ${esc(r.device_id)}"></a>` : ""}
         </div></div>`).join("") : '<div class="col-12"><div class="eco-card empty-state"><i class="bi bi-cpu"></i>No devices match the filters.</div></div>';
       const ab = await api("/api/iot/readings/", { params: { disposition: "REJECTED", page_size: 8, bin__zone: fZone.value } });
@@ -99,12 +192,36 @@
   ["fZone", "fWaste", "fCategory", "fStatus"].forEach((id) => document.getElementById(id).addEventListener("change", load));
   let t; fSearch.addEventListener("input", () => { clearTimeout(t); t = setTimeout(load, 350); });
   async function cycle() {
-    await Promise.all([loadSimulation(), load()]);
-    const every = simRunning ? 5 : 10;  // follow a running simulation more closely
+    await Promise.all([loadSimulation(), loadFleet()]);
+    await load();
+    const every = simRunning || fleet.running ? 5 : 10;  // follow a running simulation more closely
     document.getElementById("refreshEvery").textContent = every;
     setTimeout(cycle, every * 1000);
   }
   ["fMode"].forEach((id) => document.getElementById(id).addEventListener("change", load));
+  const fBoard = document.getElementById("fBoard");
+  try { fBoard.checked = localStorage.getItem("ecoBoardView") === "1"; } catch (e) { /* storage unavailable */ }
+  boardView = fBoard.checked;
+  fBoard.addEventListener("change", () => {
+    boardView = fBoard.checked;
+    try { localStorage.setItem("ecoBoardView", boardView ? "1" : "0"); } catch (e) { /* ignore */ }
+    load();
+  });
+  if (CAN_SIMULATE) {
+    document.getElementById("fleetStart").addEventListener("click", () => {
+      if (!shownSimulated.length) { Eco.toast("No virtual devices in the current filter.", "warning"); return; }
+      fleetCall("start", { devices: shownSimulated, speed: document.getElementById("fleetSpeed").value });
+    });
+    document.getElementById("fleetStop").addEventListener("click", () => fleetCall("stop", {}));
+    document.getElementById("tiles").addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-esp]");
+      if (!b) return;
+      ev.preventDefault(); ev.stopPropagation();
+      const id = parseInt(b.dataset.id, 10);
+      if (b.dataset.esp === "level") fleetCall("level", { device: id, fill_percent: parseFloat(b.dataset.fill) });
+      else fleetCall(b.dataset.esp, { devices: [id], speed: document.getElementById("fleetSpeed").value });
+    });
+  }
   cycle();
 })();
 </script>

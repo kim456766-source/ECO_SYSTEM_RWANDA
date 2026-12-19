@@ -340,3 +340,36 @@ class SimulationSession(TimeStampedModel):
 
     def __str__(self):
         return f"Simulation session {self.pk} ({self.status})"
+
+
+class VirtualEspNode(TimeStampedModel):
+    """A virtual ESP32 bin node run by the server (``apps.iot.esp_fleet``).
+
+    It publishes exactly the MQTT telemetry of the ESP32 firmware on the bin's topic, so readings travel
+    broker -> run_mqtt_listener -> ingest (source MQTT) like a real board. The admin starts/stops nodes and
+    sets levels from IoT monitoring; a running node fills by itself and is reset by BIN_EMPTIED.
+    """
+
+    device = models.OneToOneField(IoTDevice, on_delete=models.CASCADE, related_name="virtual_esp")
+    running = models.BooleanField(default=False, db_index=True)
+    fill_percent = models.FloatField(default=0)
+    fill_minutes = models.FloatField(default=30, help_text="Minutes for an empty bin to become full while running")
+    temperature_c = models.FloatField(default=26)
+    battery_percent = models.FloatField(default=90)
+    density = models.FloatField(default=0.6, help_text="Weight at 100 % as a fraction of the bin's max weight")
+    seq = models.PositiveIntegerField(default=0)
+    publish_now = models.BooleanField(default=False)
+    last_tick_at = models.DateTimeField(null=True, blank=True)
+    last_published_at = models.DateTimeField(null=True, blank=True)
+    last_error = models.CharField(max_length=300, blank=True)
+    started_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+
+    def __str__(self):
+        return f"Virtual ESP32 {self.device.device_id}"
+
+
+class VirtualEspWorker(models.Model):
+    """Lease so that only one server process publishes for the virtual ESP32 fleet."""
+
+    owner = models.CharField(max_length=80, blank=True)
+    heartbeat_at = models.DateTimeField(null=True, blank=True)

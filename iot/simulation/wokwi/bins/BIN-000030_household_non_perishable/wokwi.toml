@@ -1,0 +1,5 @@
+# Wokwi for VS Code: build sketch.ino with arduino-cli (esp32:esp32:esp32) then press F1 > "Wokwi: Start Simulator".
+[wokwi]
+version = 1
+firmware = "build/sketch.ino.bin"
+elf = "build/sketch.ino.elf"

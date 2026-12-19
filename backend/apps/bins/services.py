@@ -128,6 +128,10 @@ def notify_device_emptied(bin_pk):
         return
     # Web "Sensor simulator": the virtual sensor's actual level becomes 0 %, so the next cycle reports an empty bin.
     VirtualSensorState.objects.filter(device=device).update(actual_fill_percent=Decimal("0"), sensor_reading="NOT_FULL")
+    # Virtual ESP32 fleet (IoT monitoring): the server-side ESP32 node starts again from 0 %.
+    from apps.iot.esp_fleet import on_bin_emptied
+
+    on_bin_emptied(device)
     from django.conf import settings
 
     if getattr(settings, "MQTT_COMMANDS_ON_COLLECTION", True):

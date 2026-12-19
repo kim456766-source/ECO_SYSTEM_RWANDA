@@ -15,6 +15,7 @@ from apps.households.api import HouseholdMemberViewSet, HouseholdRegistrationVie
 from apps.iot.api import (
     DeviceEventViewSet, IoTDeviceViewSet, SensorReadingViewSet, SensorViewSet, SimulateView, StatusIngestView, TelemetryIngestView,
 )
+from apps.iot.esp_fleet_api import EspFleetLevelView, EspFleetStartView, EspFleetStopView, EspFleetView
 from apps.iot.simulation_api import (
     SimulationResetView, SimulationResultViewSet, SimulationRunView, SimulationRunViewSet, SimulationSensorsView,
     SimulationSessionStartView, SimulationSessionStopView, SimulationSessionView,
@@ -105,5 +106,9 @@ urlpatterns = [
     path("iot/simulation/session/", SimulationSessionView.as_view(), name="iot-simulation-session"),
     path("iot/simulation/session/start/", SimulationSessionStartView.as_view(), name="iot-simulation-session-start"),
     path("iot/simulation/session/stop/", SimulationSessionStopView.as_view(), name="iot-simulation-session-stop"),
+    path("iot/esp-fleet/", EspFleetView.as_view(), name="iot-esp-fleet"),
+    path("iot/esp-fleet/start/", EspFleetStartView.as_view(), name="iot-esp-fleet-start"),
+    path("iot/esp-fleet/stop/", EspFleetStopView.as_view(), name="iot-esp-fleet-stop"),
+    path("iot/esp-fleet/level/", EspFleetLevelView.as_view(), name="iot-esp-fleet-level"),
     path("", include(router.urls)),
 ]

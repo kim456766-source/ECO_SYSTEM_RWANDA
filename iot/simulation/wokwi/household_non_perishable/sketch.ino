@@ -10,7 +10,7 @@
  *   <prefix>/zones/<ZONE_ID>/bins/<BIN_ID>/alerts      (QoS 1)  sensor faults
  *   Power: solar panel + charger + 18650 battery (config.h). Reports power_source, battery %, battery_voltage,
  *   solar_voltage, charging and power_mode; slows down below 30 % and deep-sleeps when critical and not charging.
- *   <prefix>/devices/<DEVICE_ID>/commands             (sub)    TARE, CALIBRATE, REPORT_NOW, SET_INTERVAL, REBOOT
+ *   <prefix>/devices/<DEVICE_ID>/commands             (sub)    TARE, CALIBRATE, REPORT_NOW, SET_INTERVAL, REBOOT, BIN_EMPTIED
  *
  * Both sensor modes produce exactly the same payload structure.
  *
@@ -58,9 +58,14 @@ WiFiClient net;
 MQTTClient mqtt(1024);
 Preferences prefs;
 
+// declared before the first function: the Arduino builder puts auto-generated prototypes there
+enum PowerMode { POWER_NORMAL, POWER_SAVER, POWER_CRITICAL };
+PowerMode powerMode = POWER_NORMAL;
+
 String telemetryTopic, statusTopic, alertTopic, commandTopic;
 uint32_t bootCount = 0;
 uint32_t seq = 0;
+String bootToken = "0";  // random per start (see setup)
 uint32_t reportIntervalS = REPORT_INTERVAL_S;
 float calibration = HX711_DEFAULT_CALIBRATION;
 
@@ -99,6 +104,7 @@ void setLeds(float fill) {
   digitalWrite(PIN_LED_ORANGE, !sensorFault && fill >= THRESHOLD_ALMOST_FULL && fill < THRESHOLD_FULL);
   digitalWrite(PIN_LED_RED, sensorFault || fill >= THRESHOLD_FULL);
 }
+
 
 // ------------------------------------------------------------------ sensors
 float readDistanceCm() {
@@ -176,8 +182,7 @@ bool isCharging(float solarV) {
   return !isnan(solarV) && solarV > SOLAR_CHARGING_V;
 }
 
-enum PowerMode { POWER_NORMAL, POWER_SAVER, POWER_CRITICAL };
-PowerMode powerMode = POWER_NORMAL;
+// (PowerMode is declared at the top of the file)
 
 PowerMode evaluatePowerMode(int battery, bool charging) {
   if (strcmp(POWER_SOURCE, "MAINS") == 0 || battery < 0) return POWER_NORMAL;
@@ -311,6 +316,9 @@ void sendTelemetry() {
 
   float distance = readDistanceCm();
   bool distanceOk = !isnan(distance);
+  // The lid sensor cannot see past the bin floor: farther than the bin height = the floor = empty bin.
+  // Clamping keeps the board and the backend on the same fill level and LED colour.
+  if (distanceOk && distance > BIN_HEIGHT_CM) distance = BIN_HEIGHT_CM;
   if (distanceOk) {
     ultrasonicFailStreak = 0;
     lastFill = fillFromDistance(distance);
@@ -341,7 +349,7 @@ void sendTelemetry() {
   doc["device_status"] = sensorFault ? "SENSOR_ERROR" : "ONLINE";
   doc["rssi"] = WiFi.RSSI();
   doc["firmware_version"] = FIRMWARE_VERSION;
-  doc["message_id"] = String(DEVICE_ID) + "-" + bootCount + "-" + (++seq);  // backend de-duplicates on this
+  doc["message_id"] = String(DEVICE_ID) + "-" + bootCount + "-" + bootToken + "-" + (++seq);  // backend de-duplicates on this
   if (timeSynced()) doc["timestamp"] = isoNow();  // without NTP the server uses its receive time
 
   String out;
@@ -370,7 +378,8 @@ void handleCommand() {
   String cmd = pendingCommand;
   pendingCommand = "";
   Serial.printf("[command] %s %.2f\n", cmd.c_str(), pendingParam);
-  if (cmd == "REPORT_NOW") {
+  if (cmd == "REPORT_NOW" || cmd == "BIN_EMPTIED") {
+    // BIN_EMPTIED: the collector confirmed collection in the app -> measure now so the server can verify it.
     reportNow = true;
   } else if (cmd == "SET_INTERVAL") {
     if (pendingParam >= 5 && pendingParam <= 3600) {
@@ -418,7 +427,9 @@ void ensureMqtt() {
   static String will = String("{\"device_id\":\"") + DEVICE_ID + "\",\"device_status\":\"OFFLINE\",\"reason\":\"LWT\"}";
   mqtt.setWill(statusTopic.c_str(), will.c_str(), false, 1);
   Serial.printf("[mqtt] connecting to %s:%d ...\n", MQTT_HOST, MQTT_PORT);
-  if (mqtt.connect(DEVICE_ID, MQTT_USERNAME, MQTT_PASSWORD)) {
+  // unique MQTT client id: on a shared broker a duplicate id makes the broker drop the older connection
+  static String clientId = String(DEVICE_ID) + "-" + String(esp_random() & 0xFFFFFF, HEX);
+  if (mqtt.connect(clientId.c_str(), MQTT_USERNAME, MQTT_PASSWORD)) {
     mqttReconnects++;
     mqttBackoff = 2000;
     mqtt.subscribe(commandTopic, 1);
@@ -460,6 +471,7 @@ void setup() {
   prefs.begin("ecosmart", false);
   bootCount = prefs.getUInt("boots", 0) + 1;
   prefs.putUInt("boots", bootCount);
+  bootToken = String(esp_random() & 0xFFFFF, HEX);  // simulators wipe flash, so bootCount alone can repeat
   reportIntervalS = prefs.getUInt("interval", REPORT_INTERVAL_S);
   calibration = prefs.getFloat("cal", HX711_DEFAULT_CALIBRATION);
 
@@ -486,6 +498,7 @@ void setup() {
 #endif
   mqtt.begin(MQTT_HOST, MQTT_PORT, net);
   mqtt.setKeepAlive(30);
+  mqtt.setTimeout(10000);  // wait up to 10 s for broker replies (slow links / simulator gateway); default 1 s drops the connection
   mqtt.onMessage(onMessage);
   configTime(0, 0, "pool.ntp.org", "time.google.com");
 

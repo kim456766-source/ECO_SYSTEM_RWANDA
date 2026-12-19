@@ -13,18 +13,10 @@ import '../../providers/auth_provider.dart';
 import '../../services/repository.dart';
 import '../../widgets/common.dart';
 
-const _priorityRank = {'URGENT': 0, 'HIGH': 1, 'NORMAL': 2, 'LOW': 3};
-const _statusRank = {'ON_THE_WAY': 0, 'ACCEPTED': 1, 'ASSIGNED': 2, 'PENDING': 3};
 
-/// Open tasks in the order a collector should do them: started first, then priority, then deadline.
+/// Open tasks, newest request first (a bin that just became full is at the top).
 List<CollectionRequest> sortTasks(Iterable<CollectionRequest> tasks) => tasks.toList()
-  ..sort((a, b) {
-    final s = (_statusRank[a.status] ?? 9).compareTo(_statusRank[b.status] ?? 9);
-    if (s != 0) return s;
-    final p = (_priorityRank[a.priority] ?? 9).compareTo(_priorityRank[b.priority] ?? 9);
-    if (p != 0) return p;
-    return (a.deadline ?? DateTime(2100)).compareTo(b.deadline ?? DateTime(2100));
-  });
+  ..sort((a, b) => (b.createdAt ?? DateTime(1970)).compareTo(a.createdAt ?? DateTime(1970)));
 
 Color priorityColor(String p) => switch (p) {
       'URGENT' => EcoColors.danger,
@@ -68,14 +60,14 @@ class _CollectorDashboardState extends State<CollectorDashboard> {
     final repo = context.read<Repository>();
     return AsyncView<Map<String, dynamic>>(
       load: repo.dashboard,
-      refreshEvery: const Duration(seconds: 30),
+      refreshEvery: const Duration(seconds: 5), // new requests and live bin readings (ESP32 / Wokwi)
       builder: (context, d, reload) {
         final user = context.watch<AuthProvider>().user;
         final tasks = ((d['tasks'] as List?) ?? []).map((e) => CollectionRequest.fromJson(e as Map<String, dynamic>)).toList();
         final zones = ((d['zones'] as List?) ?? []).map((z) => z['name'] as String).toList();
         final stats = (d['stats'] as Map?)?.cast<String, dynamic>() ?? {};
         final open = sortTasks(tasks.where((t) => t.isOpen));
-        final toTransfer = tasks.where((t) => t.status == 'COLLECTED').toList();
+        final toTransfer = sortTasks(tasks.where((t) => t.status == 'COLLECTED'));
         final next = open.isEmpty ? null : open.first;
         final counts = {
           _TaskFilter.all: tasks.length,
@@ -300,7 +292,7 @@ class CollectorMapScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AsyncView<Map<String, dynamic>>(
         load: context.read<Repository>().dashboard,
-        refreshEvery: const Duration(seconds: 60),
+        refreshEvery: const Duration(seconds: 10),
         builder: (context, d, reload) {
           final tasks = ((d['tasks'] as List?) ?? []).map((e) => CollectionRequest.fromJson(e as Map<String, dynamic>))
               .where((t) => t.latitude != null && t.longitude != null).toList();
@@ -431,6 +423,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen> {
       body: AsyncView<CollectionRequest>(
         key: _reloadKey,
         load: () => repo.requestDetail(widget.requestId),
+        refreshEvery: const Duration(seconds: 5), // live fill / weight of the bin
         builder: (context, t, reload) {
           final hasLocation = t.latitude != null && t.longitude != null;
           return ListView(padding: const EdgeInsets.all(16), children: [

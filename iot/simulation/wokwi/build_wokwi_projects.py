@@ -18,10 +18,10 @@ HERE = Path(__file__).resolve().parent
 FIRMWARE = HERE.parents[1] / "firmware" / "ecosmart_bin_node"
 
 PROFILES = {
-    "household_perishable": {"category": "HOUSEHOLD", "waste": "PERISHABLE", "height": 60, "max": 40, "temp": True, "fallback": ("ESP32-001", "BIN-000001")},
-    "household_non_perishable": {"category": "HOUSEHOLD", "waste": "NON_PERISHABLE", "height": 60, "max": 40, "temp": False, "fallback": ("ESP32-002", "BIN-000002")},
-    "main_perishable": {"category": "MAIN", "waste": "PERISHABLE", "height": 150, "max": 150, "temp": True, "fallback": ("ESP32-013", "BIN-000013")},
-    "main_non_perishable": {"category": "MAIN", "waste": "NON_PERISHABLE", "height": 150, "max": 150, "temp": False, "fallback": ("ESP32-014", "BIN-000014")},
+    "household_perishable": {"category": "HOUSEHOLD", "waste": "PERISHABLE", "height": 150, "max": 40, "temp": True, "fallback": ("ESP32-001", "BIN-000001")},
+    "household_non_perishable": {"category": "HOUSEHOLD", "waste": "NON_PERISHABLE", "height": 150, "max": 40, "temp": False, "fallback": ("ESP32-002", "BIN-000002")},
+    "main_perishable": {"category": "MAIN", "waste": "PERISHABLE", "height": 400, "max": 150, "temp": True, "fallback": ("ESP32-013", "BIN-000013")},
+    "main_non_perishable": {"category": "MAIN", "waste": "NON_PERISHABLE", "height": 400, "max": 150, "temp": False, "fallback": ("ESP32-014", "BIN-000014")},
 }
 
 
@@ -65,8 +65,8 @@ def secrets_h(broker, port):
 
 def diagram(p, height):
     parts = [
-        {"type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": 0, "attrs": {}},
-        {"type": "wokwi-hc-sr04", "id": "sonar", "top": -170, "left": 120, "attrs": {"distance": str(int(height * 0.8))}},
+        {"type": "wokwi-esp32-devkit-v1", "id": "esp", "top": 0, "left": 0, "attrs": {}},
+        {"type": "wokwi-hc-sr04", "id": "sonar", "top": -170, "left": 120, "attrs": {"distance": str(int(height))}},
         {"type": "wokwi-slide-potentiometer", "id": "weight", "top": 230, "left": 120, "rotate": 0, "attrs": {"travelLength": "30"}},
         {"type": "wokwi-led", "id": "ledG", "top": -20, "left": -130, "attrs": {"color": "green", "label": "OK"}},
         {"type": "wokwi-led", "id": "ledO", "top": 30, "left": -130, "attrs": {"color": "orange", "label": "≥80%"}},
@@ -81,20 +81,20 @@ def diagram(p, height):
         {"type": "wokwi-potentiometer", "id": "battery", "top": 260, "left": -60, "attrs": {"value": "60"}},
     ]
     conn = [
-        ["esp:TX", "$serialMonitor:RX", "", []], ["esp:RX", "$serialMonitor:TX", "", []],
-        ["sonar:VCC", "esp:5V", "red", []], ["sonar:GND", "esp:GND.2", "black", []],
-        ["sonar:TRIG", "esp:5", "orange", []], ["sonar:ECHO", "esp:18", "purple", []],
-        ["weight:VCC", "esp:3V3", "red", []], ["weight:GND", "esp:GND.1", "black", []], ["weight:SIG", "esp:34", "blue", []],
-        ["esp:25", "r1:1", "green", []], ["r1:2", "ledG:A", "green", []], ["ledG:C", "esp:GND.1", "black", []],
-        ["esp:26", "r2:1", "orange", []], ["r2:2", "ledO:A", "orange", []], ["ledO:C", "esp:GND.1", "black", []],
-        ["esp:27", "r3:1", "red", []], ["r3:2", "ledR:A", "red", []], ["ledR:C", "esp:GND.1", "black", []],
-        ["btn:1.l", "esp:13", "gray", []], ["btn:2.l", "esp:GND.1", "black", []],
-        ["sun:VCC", "esp:3V3", "red", []], ["sun:GND", "esp:GND.1", "black", []], ["sun:SIG", "esp:32", "yellow", []],
-        ["battery:VCC", "esp:3V3", "red", []], ["battery:GND", "esp:GND.1", "black", []], ["battery:SIG", "esp:35", "green", []],
+        ["esp:TX0", "$serialMonitor:RX", "", []], ["esp:RX0", "$serialMonitor:TX", "", []],
+        ["sonar:VCC", "esp:VIN", "red", []], ["sonar:GND", "esp:GND.2", "black", []],
+        ["sonar:TRIG", "esp:D5", "orange", []], ["sonar:ECHO", "esp:D18", "purple", []],
+        ["weight:VCC", "esp:3V3", "red", []], ["weight:GND", "esp:GND.1", "black", []], ["weight:SIG", "esp:D34", "blue", []],
+        ["esp:D25", "r1:1", "green", []], ["r1:2", "ledG:A", "green", []], ["ledG:C", "esp:GND.1", "black", []],
+        ["esp:D26", "r2:1", "orange", []], ["r2:2", "ledO:A", "orange", []], ["ledO:C", "esp:GND.1", "black", []],
+        ["esp:D27", "r3:1", "red", []], ["r3:2", "ledR:A", "red", []], ["ledR:C", "esp:GND.1", "black", []],
+        ["btn:1.l", "esp:D13", "gray", []], ["btn:2.l", "esp:GND.1", "black", []],
+        ["sun:VCC", "esp:3V3", "red", []], ["sun:GND", "esp:GND.1", "black", []], ["sun:SIG", "esp:D32", "yellow", []],
+        ["battery:VCC", "esp:3V3", "red", []], ["battery:GND", "esp:GND.1", "black", []], ["battery:SIG", "esp:D35", "green", []],
     ]
     if p["temp"]:
         parts.append({"type": "wokwi-dht22", "id": "dht", "top": -150, "left": -60, "attrs": {"temperature": "28", "humidity": "70"}})
-        conn += [["dht:VCC", "esp:3V3", "red", []], ["dht:GND", "esp:GND.2", "black", []], ["dht:SDA", "esp:15", "green", []]]
+        conn += [["dht:VCC", "esp:3V3", "red", []], ["dht:GND", "esp:GND.2", "black", []], ["dht:SDA", "esp:D15", "green", []]]
     return {"version": 1, "author": "ECOSMART RWANDA", "editor": "wokwi", "parts": parts, "connections": conn, "dependencies": {}}
 
 

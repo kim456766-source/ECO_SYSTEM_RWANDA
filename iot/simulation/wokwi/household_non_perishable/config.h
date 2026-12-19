@@ -19,7 +19,7 @@
 #define USE_TEMPERATURE      0
 
 // ---------------------------------------------------------------- bin geometry
-#define BIN_HEIGHT_CM        60.0f   // distance sensor -> bin floor
+#define BIN_HEIGHT_CM        150.0f   // distance sensor -> bin floor
 #define BIN_MAX_WEIGHT_KG    40.0f
 #define SENSOR_MIN_CM        2.0f    // HC-SR04 blind zone
 #define SENSOR_MAX_CM        400.0f
@@ -30,7 +30,7 @@
 #define THRESHOLD_FULL        95.0f
 
 // ---------------------------------------------------------------- timing
-#define REPORT_INTERVAL_S     5       // simulated node: a reading every 5 s (real hardware: 3600 s)
+#define REPORT_INTERVAL_S     5    // telemetry period in s (real node: 3600 = hourly; simulators: 5). Heartbeat keeps it ONLINE. SET_INTERVAL changes it
 #define HEARTBEAT_INTERVAL_S  60      // status/heartbeat period
 #define BUFFER_CAPACITY       20      // readings kept in RAM while MQTT is unreachable
 

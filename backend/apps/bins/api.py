@@ -11,6 +11,27 @@ from . import services
 from .models import Bin, MainCollectionPoint
 
 
+def open_request_info(bin_obj):
+    """The bin's open collection request with who is assigned to it (collector, or truck driver for main bins)."""
+    if bin_obj is None:
+        return None
+    if bin_obj.category == Bin.Category.HOUSEHOLD:
+        from apps.collections.models import CollectionRequest
+
+        r = bin_obj.collection_requests.filter(status__in=CollectionRequest.OPEN_STATUSES).select_related("assigned_collector").first()
+        person, role = (r.assigned_collector, "Collector") if r else (None, None)
+    else:
+        from apps.collections.models import MainBinCollectionRequest
+
+        r = bin_obj.truck_requests.filter(status__in=MainBinCollectionRequest.OPEN_STATUSES).select_related("driver").first()
+        person, role = (r.driver, "Driver") if r else (None, None)
+    if not r:
+        return None
+    return {"id": r.id, "code": r.code, "status": r.status, "role": role,
+            "assignee_username": person.username if person else None,
+            "assignee_name": person.display_name if person else None}
+
+
 class BinSerializer(serializers.ModelSerializer):
     zone_name = serializers.CharField(source="zone.name", read_only=True)
     household_name = serializers.CharField(source="household.name", read_only=True, default=None)
@@ -47,15 +68,7 @@ class BinSerializer(serializers.ModelSerializer):
         return d.connection_status if d else None
 
     def get_open_request(self, obj):
-        if obj.category == Bin.Category.HOUSEHOLD:
-            from apps.collections.models import CollectionRequest
-
-            r = obj.collection_requests.filter(status__in=CollectionRequest.OPEN_STATUSES).first()
-        else:
-            from apps.collections.models import MainBinCollectionRequest
-
-            r = obj.truck_requests.filter(status__in=MainBinCollectionRequest.OPEN_STATUSES).first()
-        return {"id": r.id, "code": r.code, "status": r.status} if r else None
+        return open_request_info(obj)
 
     def validate_assigned_collector(self, user):
         return validate_collector(user)

@@ -74,7 +74,7 @@ class DashboardSummaryView(APIView):
         elif user.role == Role.WASTE_COLLECTOR:
             mine = scoping.collection_requests(user)
             data["tasks"] = CollectionRequestSerializer(
-                mine.filter(status__in=CollectionRequest.OPEN_STATUSES + ("COLLECTED",)).order_by("-priority", "deadline"), many=True, context=ctx).data
+                mine.filter(status__in=CollectionRequest.OPEN_STATUSES + ("COLLECTED",)).order_by("-created_at"), many=True, context=ctx).data
             data["completed_today"] = mine.filter(status__in=["TRANSFERRED", "COMPLETED"], collected_at__date=timezone.localdate()).count()
             records = scoping.collection_records(user)
             today = timezone.localdate()

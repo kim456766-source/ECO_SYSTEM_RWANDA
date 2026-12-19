@@ -12,6 +12,7 @@ import '../../providers/auth_provider.dart';
 import '../../providers/billing_provider.dart';
 import '../../services/repository.dart';
 import '../../widgets/common.dart';
+import '../../widgets/esp_board.dart';
 import 'payment_screens.dart';
 import 'registration_screens.dart';
 
@@ -346,7 +347,7 @@ class _BinDetailScreenState extends State<BinDetailScreen> {
         body: AsyncView<(Bin, List<Reading>)>(
           key: ValueKey(_days),
           load: _load,
-          refreshEvery: const Duration(seconds: 30),
+          refreshEvery: const Duration(seconds: 5), // the LEDs follow the sensor readings (ESP32 every 5 s)
           builder: (context, data, reload) {
             final (bin, readings) = data;
             final valid = readings.where((r) => r.valid && r.recordedAt != null && r.fillPercent != null).toList().reversed.toList();
@@ -359,6 +360,11 @@ class _BinDetailScreenState extends State<BinDetailScreen> {
                     Row(children: [WasteChip(bin.wasteType), const Spacer(), StatusChip(bin.status)]),
                     const SizedBox(height: 12),
                     FillGauge(percent: bin.fillPercent, size: 170),
+                    if (bin.deviceId != null) ...[
+                      const SizedBox(height: 12),
+                      EspLeds(bin: bin), // the bin's ESP32 LEDs, following the latest reading
+                    ],
+                    AssigneeLine(bin: bin), // who collects it while a request is open
                     const SizedBox(height: 12),
                     Text(bin.code, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                     const SizedBox(height: 16),

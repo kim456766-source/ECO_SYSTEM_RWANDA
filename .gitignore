@@ -43,3 +43,10 @@ iot/simulation/devices.local.json
 
 # Stray build-error logs
 docs/*.log
+
+# Arduino / Wokwi compiled firmware (arduino-cli builds, ~500 MB)
+iot/simulation/wokwi/**/build/
+
+# Wokwi simulation – compiled output and generated credentials
+iot/simulation/wokwi/**/build/
+iot/simulation/wokwi/**/secrets.h

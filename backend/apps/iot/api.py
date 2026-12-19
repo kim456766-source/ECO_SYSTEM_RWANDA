@@ -29,21 +29,29 @@ class IoTDeviceSerializer(serializers.ModelSerializer):
     zone_code = serializers.CharField(source="bin.zone.code", read_only=True, default=None)
     zone_name = serializers.CharField(source="bin.zone.name", read_only=True, default=None)
     waste_type = serializers.CharField(source="bin.waste_type", read_only=True, default=None)
+    bin_height_cm = serializers.DecimalField(source="bin.height_cm", max_digits=6, decimal_places=1, read_only=True, default=None)
     current_weight_kg = serializers.DecimalField(source="bin.current_weight_kg", max_digits=8, decimal_places=2, read_only=True, default=None)
     fill_level_percent = serializers.DecimalField(source="bin.fill_level_percent", max_digits=5, decimal_places=2, read_only=True, default=None)
+    weight_utilization_percent = serializers.DecimalField(source="bin.weight_utilization_percent", max_digits=6, decimal_places=2, read_only=True, default=None)
     temperature_c = serializers.DecimalField(source="bin.temperature_c", max_digits=5, decimal_places=2, read_only=True, default=None)
     bin_status = serializers.CharField(source="bin.status", read_only=True, default=None)
     sensors = SensorSerializer(many=True, read_only=True)
     has_api_key = serializers.SerializerMethodField()
+    open_request = serializers.SerializerMethodField()
+
+    def get_open_request(self, obj):
+        from apps.bins.api import open_request_info
+
+        return open_request_info(obj.bin) if obj.bin_id else None
 
     class Meta:
         model = IoTDevice
         fields = [
             "id", "device_id", "name", "device_type", "mode", "hardware_id", "bin", "bin_code", "zone_code", "zone_name",
-            "waste_type", "mqtt_username", "certificate_reference", "firmware_version", "connection_status",
+            "waste_type", "bin_height_cm", "mqtt_username", "certificate_reference", "firmware_version", "connection_status",
             "last_seen_at", "last_reading_at", "battery_percentage", "power_source", "battery_voltage", "solar_voltage",
             "is_charging", "power_mode", "signal_rssi", "health", "is_active",
-            "current_weight_kg", "fill_level_percent", "temperature_c", "bin_status", "sensors", "has_api_key", "created_at",
+            "current_weight_kg", "fill_level_percent", "weight_utilization_percent", "temperature_c", "bin_status", "open_request", "sensors", "has_api_key", "created_at",
         ]
         extra_kwargs = {"bin": {"validators": []}}  # one device per bin is checked in validate() (virtual sensors can be replaced)
         read_only_fields = ["connection_status", "last_seen_at", "last_reading_at", "battery_percentage", "battery_voltage",

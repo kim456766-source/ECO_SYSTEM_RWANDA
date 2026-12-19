@@ -1,0 +1,254 @@
+{
+  "version": 1,
+  "author": "ECOSMART RWANDA",
+  "editor": "wokwi",
+  "parts": [
+    {
+      "type": "wokwi-esp32-devkit-v1",
+      "id": "esp",
+      "top": 0,
+      "left": 0,
+      "attrs": {}
+    },
+    {
+      "type": "wokwi-hc-sr04",
+      "id": "sonar",
+      "top": -170,
+      "left": 120,
+      "attrs": {
+        "distance": "30"
+      }
+    },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "weight",
+      "top": 230,
+      "left": 120,
+      "rotate": 0,
+      "attrs": {
+        "travelLength": "30"
+      }
+    },
+    {
+      "type": "wokwi-dht22",
+      "id": "dht",
+      "top": -150,
+      "left": -60,
+      "attrs": {
+        "temperature": "28",
+        "humidity": "70"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledG",
+      "top": -20,
+      "left": -130,
+      "attrs": {
+        "color": "green",
+        "label": "OK"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledO",
+      "top": 30,
+      "left": -130,
+      "attrs": {
+        "color": "orange",
+        "label": "≥80%"
+      }
+    },
+    {
+      "type": "wokwi-led",
+      "id": "ledR",
+      "top": 80,
+      "left": -130,
+      "attrs": {
+        "color": "red",
+        "label": "FULL"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 10,
+      "left": -90,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r2",
+      "top": 60,
+      "left": -90,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-resistor",
+      "id": "r3",
+      "top": 110,
+      "left": -90,
+      "rotate": 90,
+      "attrs": {
+        "value": "220"
+      }
+    },
+    {
+      "type": "wokwi-pushbutton",
+      "id": "btn",
+      "top": 170,
+      "left": -140,
+      "attrs": {
+        "color": "blue",
+        "label": "NEXT BIN / hold: AUTO"
+      }
+    }
+  ],
+  "connections": [
+    [
+      "esp:TX0",
+      "$serialMonitor:RX",
+      "",
+      []
+    ],
+    [
+      "esp:RX0",
+      "$serialMonitor:TX",
+      "",
+      []
+    ],
+    [
+      "sonar:VCC",
+      "esp:VIN",
+      "red",
+      []
+    ],
+    [
+      "sonar:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "sonar:TRIG",
+      "esp:D5",
+      "orange",
+      []
+    ],
+    [
+      "sonar:ECHO",
+      "esp:D18",
+      "purple",
+      []
+    ],
+    [
+      "weight:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "weight:GND",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "weight:SIG",
+      "esp:D34",
+      "blue",
+      []
+    ],
+    [
+      "dht:VCC",
+      "esp:3V3",
+      "red",
+      []
+    ],
+    [
+      "dht:GND",
+      "esp:GND.2",
+      "black",
+      []
+    ],
+    [
+      "dht:SDA",
+      "esp:D15",
+      "green",
+      []
+    ],
+    [
+      "esp:D25",
+      "r1:1",
+      "green",
+      []
+    ],
+    [
+      "r1:2",
+      "ledG:A",
+      "green",
+      []
+    ],
+    [
+      "ledG:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D26",
+      "r2:1",
+      "orange",
+      []
+    ],
+    [
+      "r2:2",
+      "ledO:A",
+      "orange",
+      []
+    ],
+    [
+      "ledO:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "esp:D27",
+      "r3:1",
+      "red",
+      []
+    ],
+    [
+      "r3:2",
+      "ledR:A",
+      "red",
+      []
+    ],
+    [
+      "ledR:C",
+      "esp:GND.1",
+      "black",
+      []
+    ],
+    [
+      "btn:1.l",
+      "esp:D13",
+      "gray",
+      []
+    ],
+    [
+      "btn:2.l",
+      "esp:GND.1",
+      "black",
+      []
+    ]
+  ],
+  "dependencies": {}
+}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block heading %}<i class="bi bi-{% if bin.category == 'MAIN' %}box-seam{% else %}trash3{% endif %} me-2 text-eco"></i>Bin {{ bin.code }}{% endblock %}
 {% block content %}
 <div class="row g-3 mb-3">
@@ -15,8 +16,10 @@
           <div class="col-4"><div class="gauge" id="gWeight">{{ bin.current_weight_kg|floatformat:1 }}</div><div class="small text-muted">kg (max {{ bin.max_weight_kg|floatformat:0 }})</div></div>
           <div class="col-4"><div class="gauge" id="gUtil">{{ bin.weight_utilization_percent|floatformat:0 }}%</div><div class="small text-muted">Weight util.</div></div>
         </div>
+        {% if device %}<div class="d-flex align-items-center gap-2 mt-3" id="espLeds" title="The bin's ESP32 LEDs (latest reading)"></div>{% endif %}
         <dl class="row small mt-3 mb-0">
           <dt class="col-6 text-muted fw-normal">Status</dt><dd class="col-6" id="bStatus"><span class="badge badge-status st-gray">{{ bin.get_status_display }}</span></dd>
+          <dt class="col-6 text-muted fw-normal">{% if bin.category == "MAIN" %}Driver{% else %}Collector{% endif %}</dt><dd class="col-6" id="bAssignee">—</dd>
           <dt class="col-6 text-muted fw-normal">Measured level</dt><dd class="col-6">{{ bin.get_level_status_display }}</dd>
           <dt class="col-6 text-muted fw-normal">Zone</dt><dd class="col-6">{{ bin.zone.name }}</dd>
           <dt class="col-6 text-muted fw-normal">Bin height</dt><dd class="col-6">{{ bin.height_cm }} cm</dd>
@@ -75,6 +78,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{% static 'js/esp-board.js' %}?v=4"></script>
 <script>
 (function () {
   const { api, esc, badge, fillBar, kg, fmtDate } = Eco;
@@ -122,11 +126,24 @@
       document.getElementById("gWeight").textContent = parseFloat(b.current_weight_kg).toFixed(1);
       document.getElementById("gUtil").textContent = parseFloat(b.weight_utilization_percent).toFixed(0) + "%";
       document.getElementById("bStatus").innerHTML = badge(b.status);
+      const asg = document.getElementById("bAssignee");
+      if (asg) {
+        const r = b.open_request;
+        asg.innerHTML = !r ? '<span class="text-muted">No open collection</span>'
+          : r.assignee_username ? `<strong>${esc(r.assignee_username)}</strong>${r.assignee_name && r.assignee_name !== r.assignee_username ? `<div class="small text-muted">${esc(r.assignee_name)}</div>` : ""}<div class="small text-muted">${esc(r.code)}</div>`
+          : `<span class="text-danger">Waiting for assignment</span><div class="small text-muted">${esc(r.code)}</div>`;
+      }
+      const leds = document.getElementById("espLeds");
+      if (leds && window.EcoBoard) {
+        const online = b.device_status === "ONLINE";
+        leds.innerHTML = `${EcoBoard.leds(EcoBoard.level(b.fill_level_percent, b.weight_utilization_percent), online)}<strong>${EcoBoard.label(EcoBoard.level(b.fill_level_percent, b.weight_utilization_percent), online)}</strong>
+          ${b.temperature_c !== null && b.waste_type === "PERISHABLE" ? `<span class="text-muted small ms-auto"><i class="bi bi-thermometer-half"></i> ${parseFloat(b.temperature_c).toFixed(0)} °C</span>` : ""}`;
+      }
     } catch (e) { /* ignore */ }
   }
   document.getElementById("range").addEventListener("change", loadReadings);
   loadReadings(); loadHistory(); refreshTile();
-  setInterval(() => { refreshTile(); loadReadings(); }, 15000);
+  setInterval(() => { refreshTile(); loadReadings(); }, 5000);  // the board follows the ESP32 readings (every 5 s)
 })();
 </script>
 {% endblock %}

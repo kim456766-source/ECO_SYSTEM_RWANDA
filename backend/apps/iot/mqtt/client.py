@@ -29,6 +29,22 @@ def _configure(client, cfg):
     client.reconnect_delay_set(min_delay=1, max_delay=60)
 
 
+def listener_client_id(cfg=None):
+    """Client id of the listener: the configured id plus this computer's name.
+
+    The broker allows one connection per client id and drops the older one when a second connects.
+    Adding the host name means a listener on another machine with the same .env (e.g. a deployed
+    server) cannot knock this one off; on one machine run_mqtt_listener allows a single instance.
+    The id stays the same across restarts, so the broker keeps the persistent session (queued QoS 1).
+    """
+    import re
+    import socket
+
+    cfg = cfg or settings.MQTT
+    host = re.sub(r"[^A-Za-z0-9-]", "-", socket.gethostname())[:24] or "host"
+    return f"{cfg['CLIENT_ID']}-{host}"[:64]
+
+
 def subscription_topics(prefix=None):
     prefix = prefix or settings.MQTT["TOPIC_PREFIX"]
     return [
@@ -53,7 +69,7 @@ class MqttListener:
         self.connected = threading.Event()
         self.client = mqtt.Client(
             callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
-            client_id=self.cfg["CLIENT_ID"],
+            client_id=listener_client_id(self.cfg),
             clean_session=False,  # persistent session: broker queues QoS1 messages while we are down
         )
         _configure(self.client, self.cfg)
@@ -67,6 +83,7 @@ class MqttListener:
             logger.error("MQTT connection refused: %s", reason_code)
             return
         self.stats["connects"] += 1
+        self._connected_at = time.time()
         for topic in subscription_topics(self.cfg["TOPIC_PREFIX"]):
             client.subscribe(topic, qos=self.cfg["QOS"])
         self.connected.set()
@@ -77,6 +94,13 @@ class MqttListener:
         self.stats["disconnects"] += 1
         if not self._stop.is_set():
             logger.warning("MQTT disconnected (%s); Paho will reconnect automatically", reason_code)
+            # dropped within seconds of connecting, again and again: another client uses our client id
+            quick = time.time() - getattr(self, "_connected_at", 0) < 5
+            self._quick_drops = getattr(self, "_quick_drops", 0) + 1 if quick else 0
+            if self._quick_drops == 3:
+                logger.error("The broker keeps dropping this listener right after it connects. Another client is "
+                             "using the client id %r: stop the other run_mqtt_listener (or change MQTT_CLIENT_ID).",
+                             listener_client_id(self.cfg))
 
     def _on_message(self, client, userdata, msg):
         self.stats["received"] += 1
